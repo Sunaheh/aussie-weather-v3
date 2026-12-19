@@ -64,6 +64,11 @@ a{color:var(--acc)}
 .text-btn{font-size:13.5px;font-weight:600;color:var(--acc);padding:6px 0;text-align:left}
 /* Forecast — answer first, then quiet detail */
 .hero{padding:24px 0 4px}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.hero-side{text-align:right;padding-top:8px;flex:none}
+.hero-side div{margin-bottom:12px}
+.hero-side small{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--faint);margin-bottom:2px}
+.hero-side b{font-size:22px;font-weight:650}
 .temp{font-size:76px;font-weight:250;letter-spacing:-3px;line-height:1}
 .temp sup{font-size:34px;letter-spacing:0}
 .cond{font-size:17px;margin-top:10px}
@@ -639,7 +644,7 @@ async function loadWeather(){
   const eAqi = aq && aq.current ? aq.current.european_aqi : null;
   const windShort = windVal.replace(/ km\/h$/, "");
   const stats = `
-    <div class="stat"><small>Wind</small><b>${esc(windShort)}</b><span>${esc(windSub.replace(/^Gusts /, "gusts ").replace(/ · (measured|modelled)$/, ""))} km/h</span></div>
+    <div class="stat"><small>Wind</small><b>${esc(windShort)}</b><span>${esc(windSub.replace(/^Gusts /, "gusts ").replace(/ · (measured|modelled)$/, ""))}</span></div>
     <button class="stat" onclick="switchTab('uv')"><small>UV</small><b>${uvNow != null ? Math.round(uvNow*10)/10 + " " + uvNowMeta.cat : "—"}</b><span>${uvPeak != null ? `peak ${uvPeak} modelled` : esc(uvNowLabel)}</span></button>
     <div class="stat"><small>Rain</small><b>${rainSince9 != null ? rainSince9 + " mm" : rainChance + "%"}</b><span>${rainSince9 != null ? "since 9 am · measured" : "chance today · modelled"}</span></div>
     <div class="stat"><small>Humidity</small><b>${humVal != null ? Math.round(humVal) + "%" : "—"}</b><span>dew point ${dewVal != null ? Math.round(dewVal) + "°" : "—"}</span></div>
@@ -662,10 +667,18 @@ async function loadWeather(){
 
   body.innerHTML = `
     <div class="hero">
-      <div class="temp">${Math.round(curTemp)}<sup>°</sup></div>
-      <div class="cond">${esc(cond)}</div>
-      <div class="feels">Feels like <b>${Math.round(curFeels)}°</b> &nbsp;·&nbsp; High <b>${hi}°</b> &nbsp;·&nbsp; Low <b>${lo}°</b></div>
-      <div class="sub">${sentence}</div>
+      <div class="hero-top">
+        <div>
+          <div class="temp">${Math.round(curTemp)}<sup>°</sup></div>
+          <div class="cond">${esc(cond)}</div>
+        </div>
+        <div class="hero-side">
+          <div><small>Feels like</small><b>${Math.round(curFeels)}°</b></div>
+          <div><small>High</small><b>${hi}°</b></div>
+          <div><small>Low</small><b>${lo}°</b></div>
+        </div>
+      </div>
+      <div class="sub" style="margin-top:12px">${sentence}</div>
     </div>
     <div class="sec"><h3><span>Today</span><span class="src">ECMWF model</span></h3>
       <div class="hours">${hourCells}</div></div>
