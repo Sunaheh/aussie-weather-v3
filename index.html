@@ -603,7 +603,7 @@ async function loadWeather(){
     const i = startIdx + k * 3;
     if (i >= h.time.length) break;
     const pr = h.precipitation_probability[i] ?? 0;
-    hourCells += `<div><small>${k === 0 ? "Now" : fmtHour(h.time[i])}</small><b>${Math.round(h.temperature_2m[i])}°</b><span>${pr >= 15 ? pr + "%" : ""}</span></div>`;
+    hourCells += `<div><small>${k === 0 ? "Now" : fmtHour(h.time[i])}</small><b>${Math.round(k === 0 ? curTemp : h.temperature_2m[i])}°</b><span>${pr >= 15 ? pr + "%" : ""}</span></div>`;
   }
 
   /* 7-day plain rows */
