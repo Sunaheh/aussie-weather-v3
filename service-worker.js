@@ -1,5 +1,5 @@
 /* Aussie Weather service worker: offline shell + last-data cache. */
-const CACHE = "aussie-weather-v3-v3";
+const CACHE = "aussie-weather-v3-v4";
 const SHELL = [
   "./",
   "./index.html",
@@ -58,7 +58,22 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  /* Same-origin shell: cache first, refresh in background. */
+  /* Page navigations: network first so design updates land immediately,
+     falling back to the cached shell offline. */
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request)
+        .then(res => {
+          const copy = res.clone();
+          caches.open(CACHE).then(cache => cache.put("./index.html", copy));
+          return res;
+        })
+        .catch(() => caches.match("./index.html"))
+    );
+    return;
+  }
+
+  /* Other same-origin shell files: cache first, refresh in background. */
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(event.request).then(cached => {
