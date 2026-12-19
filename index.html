@@ -66,7 +66,10 @@ a{color:var(--acc)}
 .hero{padding:24px 0 4px}
 .hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
 .hero-side{text-align:right;padding-top:8px;flex:none}
-.hero-side div{margin-bottom:12px}
+.hero-side div{margin-bottom:18px}
+.hero-label{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--faint);margin-bottom:6px}
+.feels-under{font-size:15px;color:var(--mut);margin-top:6px}
+.feels-under b{color:var(--ink);font-weight:650}
 .hero-side small{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--faint);margin-bottom:2px}
 .hero-side b{font-size:22px;font-weight:650}
 .temp{font-size:72px;font-weight:600;letter-spacing:-2px;line-height:1}
@@ -669,11 +672,12 @@ async function loadWeather(){
     <div class="hero">
       <div class="hero-top">
         <div>
+          <div class="hero-label">Current</div>
           <div class="temp">${Math.round(curTemp)}<sup>°</sup></div>
           <div class="cond">${esc(cond)}</div>
+          <div class="feels-under">Feels like <b>${Math.round(curFeels)}°</b></div>
         </div>
         <div class="hero-side">
-          <div><small>Feels like</small><b>${Math.round(curFeels)}°</b></div>
           <div><small>High</small><b>${hi}°</b></div>
           <div><small>Low</small><b>${lo}°</b></div>
         </div>
