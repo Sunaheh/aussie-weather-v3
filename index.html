@@ -69,6 +69,8 @@ a{color:var(--acc)}
 .cond{font-size:17px;margin-top:10px}
 .sub{font-size:13.5px;color:var(--mut);margin-top:5px;line-height:1.55}
 .sub b{color:var(--ink);font-weight:600}
+.feels{font-size:16px;color:var(--mut);margin-top:8px}
+.feels b{color:var(--ink);font-size:17px;font-weight:650}
 .sec{margin-top:26px}
 .sec h3{font-size:12px;font-weight:650;letter-spacing:1.4px;text-transform:uppercase;color:var(--faint);margin:0 0 4px;display:flex;justify-content:space-between;align-items:baseline}
 .sec h3 .src{letter-spacing:0;text-transform:none;font-weight:400;font-size:11.5px}
@@ -662,7 +664,8 @@ async function loadWeather(){
     <div class="hero">
       <div class="temp">${Math.round(curTemp)}<sup>°</sup></div>
       <div class="cond">${esc(cond)}</div>
-      <div class="sub">Feels like ${Math.round(curFeels)}° · High ${hi}° · Low ${lo}°<br>${sentence}</div>
+      <div class="feels">Feels like <b>${Math.round(curFeels)}°</b> &nbsp;·&nbsp; High <b>${hi}°</b> &nbsp;·&nbsp; Low <b>${lo}°</b></div>
+      <div class="sub">${sentence}</div>
     </div>
     <div class="sec"><h3><span>Today</span><span class="src">ECMWF model</span></h3>
       <div class="hours">${hourCells}</div></div>
