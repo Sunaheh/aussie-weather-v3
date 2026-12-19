@@ -83,10 +83,16 @@ a{color:var(--acc)}
 .sec h3{font-size:12px;font-weight:650;letter-spacing:1.4px;text-transform:uppercase;color:var(--faint);margin:0 0 4px;display:flex;justify-content:space-between;align-items:baseline}
 .sec h3 .src{letter-spacing:0;text-transform:none;font-weight:400;font-size:11.5px}
 .hours{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;padding:10px 0 2px}
-.hours div{font-size:13px}
-.hours small{display:block;color:var(--faint);font-size:11.5px;margin-bottom:7px}
-.hours b{font-size:15.5px;font-weight:600}
-.hours span{display:block;color:var(--acc);font-size:11.5px;margin-top:6px;min-height:14px}
+.hours button{font-size:13px;padding:6px 0 8px;border-radius:10px;color:inherit}
+.hours button.sel{box-shadow:inset 0 -2.5px 0 var(--acc)}
+.hours small{display:block;color:var(--faint);font-size:11.5px;margin-bottom:5px}
+.hours b{font-size:15.5px;font-weight:600;display:block;margin-top:3px}
+.hours span{display:block;color:var(--acc);font-size:11.5px;margin-top:4px;min-height:14px}
+.wx-icon{display:block;margin:0 auto;color:var(--mut)}
+.hour-detail{display:none;margin-top:8px;padding:12px 0 4px;border-top:1px solid var(--line)}
+.hour-detail.open{display:block}
+.hour-detail h4{margin:0 0 4px;font-size:15px;font-weight:650}
+.hour-detail .src{color:var(--faint);font-size:11.5px;margin-bottom:6px}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10.5px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .row .d{width:58px;flex:none}
 .row .c{flex:1;min-width:0;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -321,6 +327,43 @@ function wmoToInfo(c){
   if (c>=80&&c<=82) return "Showers"; if (c>=95) return "Thunderstorms";
   return "Fair";
 }
+/* Very basic line illustrations for the Today strip. */
+function wxIcon(code, isDay){
+  const cloud = '<path d="M7 17.5h9.3a3.9 3.9 0 0 0 .7-7.7A5.6 5.6 0 0 0 6.2 10.6 3.4 3.4 0 0 0 7 17.5z"/>';
+  const sun = '<circle cx="12" cy="12" r="3.8"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18"/>';
+  const moon = '<path d="M19.5 14.8A8.2 8.2 0 1 1 9.2 4.5a6.6 6.6 0 0 0 10.3 10.3z"/>';
+  const smallSun = '<circle cx="8" cy="7.5" r="2.7"/><path d="M8 2.2v1.6M2.7 7.5h1.6M4.2 3.7l1.1 1.1M11.8 3.7l-1.1 1.1"/>';
+  const smallMoon = '<path d="M13.5 10.5A5.4 5.4 0 1 1 6.8 3.8a4.4 4.4 0 0 0 6.7 6.7z"/>';
+  const lowCloud = '<path d="M9.5 19h7.2a3.4 3.4 0 0 0 .6-6.7A4.8 4.8 0 0 0 8.8 13 3 3 0 0 0 9.5 19z"/>';
+  let inner;
+  if (code === 0) inner = isDay ? sun : moon;
+  else if (code <= 2) inner = (isDay ? smallSun : smallMoon) + lowCloud;
+  else if (code === 3) inner = cloud;
+  else if (code === 45 || code === 48)
+    inner = '<path d="M4 9h13M6.5 13h13M4 17h11M8 21h10"/>';
+  else if (code <= 57)
+    inner = cloud + '<path d="M8.5 20.4h.01M12 21.2h.01M15.5 20.4h.01" stroke-width="2.4"/>';
+  else if (code <= 67)
+    inner = cloud + '<path d="M8.8 19.6l-.9 2M12.4 19.6l-.9 2M16 19.6l-.9 2"/>';
+  else if (code <= 77)
+    inner = cloud + '<path d="M8.5 19.8v2.4M7.4 20.4l2.2 1.2M9.6 20.4l-2.2 1.2M15 19.8v2.4M13.9 20.4l2.2 1.2M16.1 20.4l-2.2 1.2"/>';
+  else if (code >= 80 && code <= 82)
+    inner = cloud + '<path d="M8.6 19.4l-1.1 2.6M12.4 19.4l-1.1 2.6M16.2 19.4l-1.1 2.6"/>';
+  else if (code >= 95)
+    inner = cloud + '<path d="M12.6 17.8l-2.3 3.4h2l-1.2 2.6 3.6-3.9h-2.1l1.2-2.1z"/>';
+  else inner = isDay ? sun : moon;
+  return `<svg class="wx-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+}
+let hourDetails = [];
+function toggleHour(k, btn){
+  const panel = document.getElementById("hourDetail");
+  const wasSel = btn.classList.contains("sel");
+  document.querySelectorAll(".hours button").forEach(b => { b.classList.remove("sel"); b.setAttribute("aria-expanded","false"); });
+  if (wasSel){ panel.classList.remove("open"); panel.innerHTML = ""; return; }
+  btn.classList.add("sel"); btn.setAttribute("aria-expanded","true");
+  panel.innerHTML = hourDetails[k] || "";
+  panel.classList.add("open");
+}
 function uvMeta(u){
   if (u==null||isNaN(u)) return {cat:"—",adv:"No UV data."};
   if (u<3) return {cat:"Low",adv:"No protection needed unless you're out for a long stretch."};
@@ -528,7 +571,7 @@ async function loadWeather(){
   const base = `latitude=${state.lat}&longitude=${state.lon}&timezone=auto`;
   const ecmwfUrl = `https://api.open-meteo.com/v1/forecast?${base}&models=ecmwf_ifs`
     + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,precipitation`
-    + `&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,relative_humidity_2m`
+    + `&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,relative_humidity_2m`
     + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max`
     + `&past_days=1&forecast_days=7`;
   const uvUrl = `https://api.open-meteo.com/v1/forecast?${base}`
@@ -609,11 +652,37 @@ async function loadWeather(){
   let startIdx = h.time.findIndex(t => new Date(t).getTime() >= now.getTime() - 3600000);
   if (startIdx < 0) startIdx = 0;
   let hourCells = "";
+  hourDetails = [];
   for (let k = 0; k < 6; k++){
     const i = startIdx + k * 3;
     if (i >= h.time.length) break;
     const pr = h.precipitation_probability[i] ?? 0;
-    hourCells += `<div><small>${k === 0 ? "Now" : fmtHour(h.time[i])}</small><b>${Math.round(k === 0 ? curTemp : h.temperature_2m[i])}°</b><span>${pr >= 15 ? pr + "%" : ""}</span></div>`;
+    const label = k === 0 ? "Now" : fmtHour(h.time[i]);
+    const condH = wmoToInfo(h.weather_code[i]);
+    let isDay;
+    if (h.is_day && h.is_day[i] != null) isDay = !!h.is_day[i];
+    else {
+      const dayIdx = ec.daily.time.indexOf(h.time[i].slice(0,10));
+      const sr = dayIdx >= 0 ? new Date(ec.daily.sunrise[dayIdx]) : null;
+      const ss = dayIdx >= 0 ? new Date(ec.daily.sunset[dayIdx]) : null;
+      const t = new Date(h.time[i]);
+      isDay = sr && ss ? (t >= sr && t < ss) : (t.getHours() >= 6 && t.getHours() < 19);
+    }
+    hourCells += `<button onclick="toggleHour(${k},this)" aria-expanded="false" aria-label="${label}, ${condH}, ${Math.round(k === 0 ? curTemp : h.temperature_2m[i])} degrees. Tap for expected conditions."><small>${label}</small>${wxIcon(h.weather_code[i], isDay)}<b>${Math.round(k === 0 ? curTemp : h.temperature_2m[i])}°</b><span>${pr >= 15 ? pr + "%" : ""}</span></button>`;
+    const uvI = uv && uv.hourly ? uv.hourly.time.indexOf(h.time[i]) : -1;
+    const uvH = uvI >= 0 ? uv.hourly.uv_index[uvI] : null;
+    const visH = h.visibility[i] != null ? h.visibility[i]/1000 : null;
+    const mm = h.precipitation[i];
+    hourDetails[k] = `
+      <h4>${label === "Now" ? "Now" : label} · ${condH}</h4>
+      <div class="src">Expected conditions · ECMWF model${k === 0 && obsHit ? ` · current temperature measured at BOM ${esc(obsHit.obs.name)}` : ""}</div>
+      <div class="kv"><span>Temperature</span><b>${k === 0 && obsHit ? Math.round(curTemp) + "° measured · " : ""}${Math.round(h.temperature_2m[i])}°${k === 0 && obsHit ? " modelled" : ""}</b></div>
+      <div class="kv"><span>Feels like</span><b>${Math.round(h.apparent_temperature[i])}°</b></div>
+      <div class="kv"><span>Rain</span><b>${pr}% chance${mm != null ? ` · ${mm} mm expected` : ""}</b></div>
+      <div class="kv"><span>Wind</span><b>${compass(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} km/h · gusts ${Math.round(h.wind_gusts_10m[i])} km/h</b></div>
+      <div class="kv"><span>Humidity</span><b>${Math.round(h.relative_humidity_2m[i])}%</b></div>
+      <div class="kv"><span>Visibility</span><b>${visH != null ? (visH >= 10 ? Math.round(visH) : Math.round(visH*10)/10) + " km" : "—"}</b></div>
+      ${uvH != null ? `<div class="kv"><span>UV</span><b>${Math.round(uvH*10)/10} · ${uvMeta(uvH).cat} (modelled)</b></div>` : ""}`;
   }
 
   /* 7-day plain rows */
@@ -685,7 +754,8 @@ async function loadWeather(){
       <div class="sub" style="margin-top:22px">${sentence}</div>
     </div>
     <div class="sec"><h3><span>Today</span><span class="src">ECMWF model</span></h3>
-      <div class="hours">${hourCells}</div></div>
+      <div class="hours">${hourCells}</div>
+      <div class="hour-detail" id="hourDetail" aria-live="polite"></div></div>
     <div class="sec"><h3><span>Next 7 days</span><span class="src">tap a day</span></h3>
       ${dayRows}</div>
     <div class="sec"><h3><span>Right now</span></h3>
