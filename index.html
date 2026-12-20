@@ -37,7 +37,8 @@ button{font-family:var(--sans);color:inherit;background:none;border:none;cursor:
 a{color:var(--acc)}
 /* Minimal header */
 .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:calc(16px + env(safe-area-inset-top)) 20px 4px;flex-shrink:0}
-.place{min-width:0}
+.burger{font-size:21px;line-height:1;color:var(--ink);padding:3px 2px 3px 0;flex-shrink:0}
+.place{min-width:0;flex:1}
 .place-name{font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .source-line{font-size:12px;color:var(--mut);margin-top:2px;line-height:1.4}
 .place-actions{font-size:11.5px;color:var(--mut);white-space:nowrap;text-align:right;padding-top:2px}
@@ -150,6 +151,17 @@ a{color:var(--acc)}
 .loading{color:var(--mut);font-size:13.5px;padding:18px 0}
 .error-note{color:var(--mut);font-size:13.5px;line-height:1.55;padding:14px 0}
 .leaflet-container{font-family:var(--sans)}
+/* Hamburger menu — drawer from the left */
+.menu-bg{position:fixed;inset:0;background:rgba(10,12,16,.5);display:none;z-index:1000}
+.menu-bg.open{display:block}
+.menu-panel{position:absolute;top:0;left:0;bottom:0;width:min(280px,82vw);background:var(--sheet);color:var(--ink);padding:calc(14px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom));box-shadow:2px 0 24px rgba(0,0,0,.25);overflow-y:auto}
+.menu-head{display:flex;align-items:center;gap:14px;padding:0 20px 10px}
+.menu-head h2{font-size:17px;margin:0}
+.menu-label{font-size:11px;font-weight:650;letter-spacing:1.3px;text-transform:uppercase;color:var(--faint);padding:16px 20px 4px}
+.menu-item{display:block;width:100%;text-align:left;font-size:15.5px;padding:12px 20px;color:var(--ink)}
+.menu-item:active{background:var(--line)}
+.menu-item.active{color:var(--acc);font-weight:650}
+.menu-item span{color:var(--mut);font-size:13px}
 </style>
 </head>
 <body>
@@ -157,6 +169,7 @@ a{color:var(--acc)}
   <div class="ptr" id="ptr">Refreshing…</div>
 
   <header class="topbar">
+    <button class="burger" onclick="openMenu()" aria-label="Open menu">☰</button>
     <div class="place">
       <div class="place-name" id="placeName">Werribee, VIC</div>
       <div class="source-line" id="sourceLine">Loading…</div>
@@ -164,9 +177,7 @@ a{color:var(--acc)}
     <div class="place-actions">
       <button onclick="openSearch()">search</button> ·
       <button onclick="useGPS()">GPS</button> ·
-      <button onclick="refreshAll(true)">refresh</button><br>
-      <button id="themeBtn" onclick="cycleTheme()">theme: auto</button> ·
-      <button onclick="openSettings()">settings</button>
+      <button onclick="refreshAll(true)">refresh</button>
     </div>
   </header>
 
@@ -232,11 +243,24 @@ a{color:var(--acc)}
   <nav class="nav" id="mainNav">
     <button data-tab="weather" class="active" onclick="switchTab('weather')">Forecast</button>
     <button data-tab="radar" onclick="switchTab('radar')">Radar</button>
-    <button data-tab="stations" onclick="switchTab('stations')">Stations</button>
     <button data-tab="lightning" onclick="switchTab('lightning')">Lightning</button>
-    <button data-tab="uv" onclick="switchTab('uv')">UV</button>
-    <button data-tab="tides" onclick="switchTab('tides')">Tides</button>
   </nav>
+</div>
+
+<!-- Hamburger menu -->
+<div class="menu-bg" id="menuModal" onclick="if(event.target===this)closeMenu()">
+  <div class="menu-panel" role="menu" aria-label="Menu">
+    <div class="menu-head"><button class="sheet-close" onclick="closeMenu()" aria-label="Close menu">✕</button><h2>Menu</h2></div>
+    <div class="menu-label">More</div>
+    <button class="menu-item" data-menu-tab="stations" onclick="switchTab('stations')">Stations</button>
+    <button class="menu-item" data-menu-tab="uv" onclick="switchTab('uv')">UV</button>
+    <button class="menu-item" data-menu-tab="tides" onclick="switchTab('tides')">Tides</button>
+    <div class="menu-label">App</div>
+    <button class="menu-item" onclick="closeMenu();openSettings()">Settings</button>
+    <button class="menu-item" onclick="cycleTheme()">Theme <span>· <span class="themeLabel">auto</span>, tap to change</span></button>
+    <button class="menu-item" onclick="closeMenu();openSearch()">Find a place</button>
+    <button class="menu-item" onclick="closeMenu();useGPS()">Use current location <span>· GPS</span></button>
+  </div>
 </div>
 
 <!-- Search sheet -->
@@ -393,7 +417,6 @@ function stateFromName(name){
 function applyTheme(){
   if (state.theme === "auto") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", state.theme);
-  document.getElementById("themeBtn").textContent = "theme: " + state.theme;
   document.querySelectorAll(".themeLabel").forEach(el => el.textContent = state.theme);
 }
 function cycleTheme(){
@@ -402,7 +425,13 @@ function cycleTheme(){
 }
 /* ---------- tabs ---------- */
 let currentTab = "weather";
+function openMenu(){
+  document.querySelectorAll("[data-menu-tab]").forEach(b => b.classList.toggle("active", b.dataset.menuTab === currentTab));
+  document.getElementById("menuModal").classList.add("open");
+}
+function closeMenu(){ document.getElementById("menuModal").classList.remove("open"); }
 function switchTab(tab){
+  closeMenu();
   currentTab = tab;
   document.querySelectorAll(".view").forEach(el => el.classList.remove("active"));
   document.getElementById("tab-" + tab).classList.add("active");
