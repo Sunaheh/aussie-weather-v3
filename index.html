@@ -534,6 +534,28 @@ function nearestUvSite(){
   return { site: best, km: Math.round(bd) };
 }
 
+function nearestPrecis(){
+  /* BOM human-edited town forecast via relay; nearest precis town wins.
+     Dates must still cover today/tomorrow or the payload is stale. */
+  if (!relay || !Array.isArray(relay.precis)) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  let best = null, bd = Infinity;
+  for (const t of relay.precis){
+    if (t.lat == null || t.lon == null || !Array.isArray(t.days)) continue;
+    const covers = t.days.some(d => {
+      const dt = new Date(d.date + "T00:00:00");
+      return dt >= today && dt.getTime() - today.getTime() <= 86400000;
+    });
+    if (!covers) continue;
+    const d = distKm(state.lat, state.lon, t.lat, t.lon);
+    if (d < bd){ bd = d; best = t; }
+  }
+  if (!best || bd > 75) return null;
+  const byDate = {};
+  for (const d of best.days) byDate[d.date] = d;
+  return { town: best, km: Math.round(bd), byDate };
+}
+
 /* ---------- moon (computed, labelled) ---------- */
 function moonInfo(now){
   const SYNODIC = 29.530588853, REF = Date.UTC(2000,0,6,18,14,0);
@@ -607,10 +629,12 @@ async function loadWeather(){
     windSub = `Gusts ${Math.round(cur.wind_gusts_10m)} km/h · modelled`;
     humVal = cur.relative_humidity_2m; dewVal = cur.dew_point_2m;
   }
-  const hi = Math.round(ec.daily.temperature_2m_max[todayIdx]);
-  const lo = Math.round(ec.daily.temperature_2m_min[todayIdx]);
+  const precisHit = nearestPrecis();
+  const precisToday = precisHit ? precisHit.byDate[ec.daily.time[todayIdx]] : null;
+  const hi = Math.round(precisToday && precisToday.max != null ? precisToday.max : ec.daily.temperature_2m_max[todayIdx]);
+  const lo = Math.round(precisToday && precisToday.min != null ? precisToday.min : ec.daily.temperature_2m_min[todayIdx]);
   const cond = wmoToInfo(cur.weather_code);
-  const rainChance = ec.daily.precipitation_probability_max[todayIdx] ?? 0;
+  const rainChance = precisToday && precisToday.rain_chance != null ? precisToday.rain_chance : (ec.daily.precipitation_probability_max[todayIdx] ?? 0);
   const rainSum = ec.daily.precipitation_sum[todayIdx] ?? 0;
 
   /* UV: measured ARPANSA if fresh & near, else modelled */
@@ -640,7 +664,9 @@ async function loadWeather(){
   const uvSentence = uvPeak != null && uvPeak >= 3
     ? ` UV peaks at ${uvPeak} (${uvPeakMeta.cat.toLowerCase()})${uvPeakTime ? " around " + fmtHour(uvPeakTime) : ""}${protStart ? ` — protection from ${fmtTime(protStart)}` : ""}.`
     : " UV stays low today.";
-  const sentence = `${cond} and ${hi >= 30 ? "hot" : hi >= 24 ? "warm" : hi >= 18 ? "mild" : hi >= 12 ? "cool" : "cold"} today, top of ${hi}°. ${windWord} ${compass(cur.wind_direction_10m).toLowerCase() || ""} winds. ${rainSentence}.${uvSentence}`;
+  const sentence = precisToday && precisToday.precis
+    ? `${esc(precisToday.precis)} Top of ${hi}°${precisHit.km > 5 ? ` (BOM forecast for ${esc(precisHit.town.name)})` : ""}. ${windWord} ${compass(cur.wind_direction_10m).toLowerCase() || ""} winds. ${rainSentence}.${uvSentence}`
+    : `${cond} and ${hi >= 30 ? "hot" : hi >= 24 ? "warm" : hi >= 18 ? "mild" : hi >= 12 ? "cool" : "cold"} today, top of ${hi}°. ${windWord} ${compass(cur.wind_direction_10m).toLowerCase() || ""} winds. ${rainSentence}.${uvSentence}`;
 
   /* quiet source line under the place name */
   document.getElementById("sourceLine").textContent =
@@ -689,19 +715,22 @@ async function loadWeather(){
   const days = [];
   for (let k = 0; k < 7; k++){
     const i = todayIdx + k; if (i >= ec.daily.time.length) break;
-    days.push({ i, date: new Date(ec.daily.time[i] + "T00:00:00"),
-      hi: ec.daily.temperature_2m_max[i], lo: ec.daily.temperature_2m_min[i],
-      code: ec.daily.weather_code[i], rain: ec.daily.precipitation_probability_max[i] ?? 0,
+    const pd = precisHit ? precisHit.byDate[ec.daily.time[i]] : null;
+    days.push({ i, date: new Date(ec.daily.time[i] + "T00:00:00"), pd,
+      hi: pd && pd.max != null ? pd.max : ec.daily.temperature_2m_max[i],
+      lo: pd && pd.min != null ? pd.min : ec.daily.temperature_2m_min[i],
+      code: ec.daily.weather_code[i],
+      rain: pd && pd.rain_chance != null ? pd.rain_chance : (ec.daily.precipitation_probability_max[i] ?? 0),
       sum: ec.daily.precipitation_sum[i] ?? 0, wind: ec.daily.wind_speed_10m_max[i],
       gust: ec.daily.wind_gusts_10m_max[i], sunrise: ec.daily.sunrise[i], sunset: ec.daily.sunset[i],
       uvMax: uv ? uv.daily.uv_index_max[i] : null });
   }
   const dayRows = days.map((d,k) => {
     const label = k === 0 ? "Today" : d.date.toLocaleDateString("en-AU",{weekday:"short"});
-    const detail = `${wmoToInfo(d.code)}. High <b>${Math.round(d.hi)}°</b>, low <b>${Math.round(d.lo)}°</b>. Rain chance <b>${d.rain}%</b>${d.sum ? `, about <b>${d.sum} mm</b>` : ""}. Wind to <b>${Math.round(d.wind)} km/h</b>, gusts ${Math.round(d.gust)} km/h.${d.uvMax != null ? ` UV peak <b>${Math.round(d.uvMax*10)/10}</b> (${uvMeta(d.uvMax).cat.toLowerCase()}, modelled).` : ""} Sun <b>${fmtTime(d.sunrise)} – ${fmtTime(d.sunset)}</b>.`;
+    const detail = `${d.pd && d.pd.precis ? esc(d.pd.precis) + " " : wmoToInfo(d.code) + ". "}High <b>${Math.round(d.hi)}°</b>, low <b>${Math.round(d.lo)}°</b>. Rain chance <b>${d.rain}%</b>${d.pd && d.pd.rain_range ? `, <b>${esc(d.pd.rain_range)}</b>` : (d.sum ? `, about <b>${d.sum} mm</b>` : "")}${d.pd ? ` (BOM ${esc(precisHit.town.name)} forecast)` : ""}. Wind to <b>${Math.round(d.wind)} km/h</b>, gusts ${Math.round(d.gust)} km/h (modelled).${d.uvMax != null ? ` UV peak <b>${Math.round(d.uvMax*10)/10}</b> (${uvMeta(d.uvMax).cat.toLowerCase()}, modelled).` : ""} Sun <b>${fmtTime(d.sunrise)} – ${fmtTime(d.sunset)}</b>.`;
     return `<button class="row" onclick="toggleDetail('dd${k}',this)">
       <span class="d">${label}</span>
-      <span class="c">${wmoToInfo(d.code)}</span>
+      <span class="c">${d.pd && d.pd.precis ? esc(d.pd.precis.replace(/\.$/, "")) : wmoToInfo(d.code)}</span>
       <span class="rain">${d.rain >= 15 ? d.rain + "%" : ""}</span>
       <span class="lo">${Math.round(d.lo)}°</span><span class="hi">${Math.round(d.hi)}°</span><span class="chev">›</span></button>
       <div class="detail" id="dd${k}">${detail}</div>`;
@@ -732,7 +761,7 @@ async function loadWeather(){
     <div class="sources"><b>Sources &amp; honesty.</b> ${obsHit
       ? `Current conditions are <b>measured</b> at BOM ${esc(obsHit.obs.name)} (${obsHit.km} km away, ${fmtTime(obsHit.obs.observed_at)}).`
       : `Current conditions are <b>modelled</b> (no fresh BOM station reading reached the app).`}
-      Hourly and 7-day forecasts are the <b>ECMWF IFS model</b> via Open-Meteo — a forecast, not a BOM town forecast.
+      ${precisHit ? `Daily highs, lows, rain chance and summaries are the <b>BOM town forecast for ${esc(precisHit.town.name)}</b> (${precisHit.km} km away) via the relay; hourly detail is the <b>ECMWF IFS model</b> via Open-Meteo.` : `Hourly and 7-day forecasts are the <b>ECMWF IFS model</b> via Open-Meteo — a forecast, not a BOM town forecast.`}
       UV now is ${uvHit ? `<b>measured</b> by ARPANSA at ${esc(uvHit.site.name)}` : "<b>modelled</b>"}; UV peak and protection window are modelled.
       Air quality is the modelled European AQI, not the Australian index. Tides are modelled unless a Stormglass key is set.
       Radar is observed (RainViewer composite). Updated ${fmtTime(now)}.</div>`;
@@ -756,7 +785,7 @@ async function loadWeather(){
     <div class="sec"><h3><span>Today</span><span class="src">ECMWF model</span></h3>
       <div class="hours">${hourCells}</div>
       <div class="hour-detail" id="hourDetail" aria-live="polite"></div></div>
-    <div class="sec"><h3><span>Next 7 days</span><span class="src">tap a day</span></h3>
+    <div class="sec"><h3><span>Next 7 days</span><span class="src">${precisHit ? "BOM " + esc(precisHit.town.name) + " · " : ""}tap a day</span></h3>
       ${dayRows}</div>
     <div class="sec"><h3><span>Right now</span></h3>
       <div class="stats">${stats}</div></div>
