@@ -13,8 +13,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 :root{
   --paper:#fbfbfc; --ink:#14181d; --mut:#6b7280; --faint:#9aa3af; --line:rgba(130,140,155,.20);
@@ -852,6 +850,10 @@ async function loadWeather(){
 
   renderUv({ uv, todayIdx, uvNow, uvNowLabel, uvPeak, uvPeakTime, protStart, protEnd,
            sunrise: ec.daily.sunrise[todayIdx], sunset: ec.daily.sunset[todayIdx] });
+  /* Remember this render so the next open paints instantly. */
+  try{ localStorage.setItem("aw3_last_render", JSON.stringify({
+    place: state.name, html: body.innerHTML,
+    source: document.getElementById("sourceLine").textContent, at: Date.now() })); }catch(e){}
 }
 /* ---------- UV tab ---------- */
 function renderUv(d){
@@ -998,9 +1000,25 @@ async function loadTides(fallbackSpot){
   const chart = drawTideChart(times.slice(idxNow, idxNow+36), heights.slice(idxNow, idxNow+36));
   renderTideExtremes(extremes.slice(0,8), spot.name, "Modelled sea level · Open-Meteo", chart, swell, waterTemp);
 }
+/* Leaflet loads only when a map tab is first opened, not on app start. */
+let leafletP = null;
+function ensureLeaflet(){
+  if (window.L) return Promise.resolve();
+  if (!leafletP) leafletP = new Promise((res, rej) => {
+    const css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    document.head.appendChild(css);
+    const js = document.createElement("script");
+    js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    js.onload = res; js.onerror = rej;
+    document.head.appendChild(js);
+  });
+  return leafletP;
+}
 /* ---------- radar (RainViewer observed tiles) ---------- */
 let radarMap = null, radarLayers = [], radarFrames = [], radarIdx = 0, radarTimer = null, radarPlaying = true;
 async function initRadar(){
+  await ensureLeaflet();
   if (!radarMap){
     radarMap = L.map("radarMap", { zoomControl:true }).setView([state.lat, state.lon], 7);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -1043,7 +1061,8 @@ function toggleRadarPlay(){
 
 /* ---------- stations ---------- */
 let stnMap = null, selectedStation = null, activePin = null;
-function initStations(){
+async function initStations(){
+  await ensureLeaflet();
   if (!stnMap){
     stnMap = L.map("stationsMap", { zoomControl:false }).setView([state.lat, state.lon], 8);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -1118,8 +1137,13 @@ async function refreshAll(showPtr){
   const ptr = document.getElementById("ptr");
   if (showPtr) ptr.classList.add("show");
   try {
-    await loadRelay();
-    await loadTides().catch(() => {});   /* first, so the next-tide stat is ready */
+    /* Relay and tides fetch at the same time; tides get a short grace
+       period so a slow marine fetch never holds up the forecast. */
+    await Promise.all([
+      loadRelay(),
+      Promise.race([loadTides().catch(() => {}),
+                    new Promise(r => setTimeout(r, 2500))])
+    ]);
     await loadWeather();
     if (currentTab === "radar" && radarMap) radarMap.setView([state.lat, state.lon], Math.max(radarMap.getZoom(),7));
     if (currentTab === "stations" && stnMap) stnMap.setView([state.lat, state.lon], 8);
@@ -1143,6 +1167,15 @@ function initPullToRefresh(){
 }
 applyTheme();
 initPullToRefresh();
+/* Instant paint: show the last forecast for this place while fresh data loads. */
+try{
+  const cached = JSON.parse(localStorage.getItem("aw3_last_render") || "null");
+  if (cached && cached.place === state.name && cached.html){
+    document.getElementById("placeName").textContent = state.name;
+    document.getElementById("forecastBody").innerHTML = cached.html;
+    document.getElementById("sourceLine").textContent = cached.source + " · updating…";
+  }
+}catch(e){}
 refreshAll(false);
 if ("serviceWorker" in navigator){
   window.addEventListener("load", () => navigator.serviceWorker.register("service-worker.js").catch(() => {}));
