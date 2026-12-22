@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Aussie Weather</title>
+<meta name="build" content="2026-12-22">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -114,6 +115,10 @@ a{color:var(--acc)}
 .more.open{display:block}
 .sources{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--mut);line-height:1.6}
 .sources b{color:var(--ink)}
+.build-stamp{display:block;width:100%;text-align:right;font-size:11px;color:var(--faint);padding:2px 20px 4px;flex-shrink:0}
+.build-stamp:active{color:var(--acc)}
+.build-result{font-size:13.5px;line-height:1.55;margin-top:8px}
+.build-result b{color:var(--ink)}
 /* UV / Tides */
 .big{font-size:56px;font-weight:250;letter-spacing:-2px;line-height:1}
 .big small{font-size:19px;letter-spacing:0}
@@ -240,6 +245,7 @@ a{color:var(--acc)}
     <div id="tidesBody"><div class="loading">Fetching tides…</div></div>
   </section>
 
+  <button class="build-stamp" id="buildStamp" onclick="openSettings();checkLatestBuild()">Build 22 Dec 2026 · tap to check for updates</button>
   <nav class="nav" id="mainNav">
     <button data-tab="weather" class="active" onclick="switchTab('weather')">Forecast</button>
     <button data-tab="radar" onclick="switchTab('radar')">Radar</button>
@@ -284,6 +290,10 @@ a{color:var(--acc)}
     <p><b>Harbour tide key (optional).</b> Tides are modelled by default. For official harbour-station extremes, paste a free key from stormglass.io (10 calls/day, cached 12 hrs). Stored only on this device.</p>
     <input id="sgKeyInput" placeholder="Stormglass API key (optional)" autocomplete="off">
     <button class="text-btn" onclick="saveSettings()">Save</button>
+    <div class="set-label">Version</div>
+    <p style="margin:4px 0">This phone is showing <b>build 22 Dec 2026</b>.</p>
+    <button class="text-btn" onclick="checkLatestBuild()">Check if this is the latest build</button>
+    <div class="build-result" id="buildResult" role="status"></div>
     <p style="margin-top:18px">Everything else in this app is free and needs no key. Measured BOM station observations arrive via a small relay that refreshes about every 10 minutes, and measured UV comes directly from ARPANSA; if it's stale, the app says so and falls back to modelled figures, labelled as modelled.</p>
   </div>
 </div>
@@ -444,6 +454,25 @@ function openSearch(){ document.getElementById("searchModal").classList.add("ope
 function openSettings(){ document.getElementById("sgKeyInput").value = state.stormglassKey || ""; document.getElementById("settingsModal").classList.add("open"); }
 function closeModals(){ document.querySelectorAll(".sheet-bg").forEach(m => m.classList.remove("open")); }
 function saveSettings(){ state.stormglassKey = document.getElementById("sgKeyInput").value.trim(); saveState(); closeModals(); loadTides(); }
+function updateNow(){ location.href = location.pathname + "?v=" + Date.now(); }
+const BUILD_ID = "2026-12-22", BUILD_LABEL = "22 Dec 2026";
+async function checkLatestBuild(){
+  const out = document.getElementById("buildResult");
+  out.textContent = "Checking…";
+  try{
+    const res = await fetch("version.json?t=" + Date.now(), {cache:"no-store"});
+    if(!res.ok) throw new Error(res.status);
+    const latest = await res.json();
+    if(latest.build === BUILD_ID){
+      out.innerHTML = "<b>You're on the latest build</b> (" + BUILD_LABEL + "). Nothing to update.";
+    }else{
+      out.innerHTML = "<b>You're on an older cached copy.</b> This phone shows build " + BUILD_LABEL + "; the latest published build is " + latest.label + ". " +
+        '<button class="text-btn" onclick="updateNow()">Update now</button>';
+    }
+  }catch(e){
+    out.textContent = "Couldn't check just now (no connection?). This phone shows build " + BUILD_LABEL + ".";
+  }
+}
 
 let searchTimer = null;
 function debouncedSearch(q){

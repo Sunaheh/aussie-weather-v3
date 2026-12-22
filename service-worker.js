@@ -1,5 +1,5 @@
 /* Aussie Weather service worker: offline shell + last-data cache. */
-const CACHE = "aussie-weather-v3-v11";
+const CACHE = "aussie-weather-v3-v12";
 const SHELL = [
   "./",
   "./index.html",
@@ -26,6 +26,12 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET") return;
+
+  /* Version check: network only, never cached, so it can tell a stale copy from the latest. */
+  if (url.origin === self.location.origin && url.pathname.endsWith("/version.json")) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
 
   /* Relay data: network first, fall back to last relay payload offline.
      The app staleness-checks it, so old measured data is never passed off as fresh. */
